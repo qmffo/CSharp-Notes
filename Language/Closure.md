@@ -1,446 +1,149 @@
 # 클로저 (Closure)
 
-**클로저(Closure)**란 함수가 선언된 바깥쪽의 **지역 변수를 함수가 계속 사용할 수 있도록 유지하는 기능**이다.
+> 함수가 선언된 바깥쪽의 지역 변수를 **캡처**하여, 그 변수를 계속 사용할 수 있게 하는 기능이다.
 
-C#에서는 주로 **람다식, 익명 메서드**를 통해 클로저가 만들어진다.
+C#에서는 주로 **람다식**과 **익명 메서드**를 통해 만들어진다.
 
 ---
 
 ## 1. 기본 개념
 
-일반적으로 지역 변수는 해당 메서드가 종료되면 더 이상 사용할 수 없다.
-
-하지만 람다식이 해당 지역 변수를 참조하고 있다면, 해당 변수가 계속 유지된다.
+지역 변수는 보통 메서드가 끝나면 사라진다. 하지만 람다식이 그 변수를 참조하면 메서드가 끝난 뒤에도 변수가 유지된다.
 
 ```csharp
 Func<int> CreateCounter()
 {
     int count = 0;
-
-    return () =>
-    {
-        count++;
-        return count;
-    };
-}
-```
-
-```csharp
-Func<int> counter = CreateCounter();
-
-Console.WriteLine(counter());
-Console.WriteLine(counter());
-Console.WriteLine(counter());
-```
-
-```text
-출력:
-1
-2
-3
-```
-
-`CreateCounter()`가 종료된 이후에도 `count`가 유지된다.
-
-이처럼 **함수와 함수가 참조하는 외부 변수를 함께 묶어서 유지하는 것**을 클로저라고 한다.
-
----
-
-## 2. 클로저의 동작 원리
-
-다음 코드를 살펴보자.
-
-```csharp
-Func<int> CreateCounter()
-{
-    int count = 0;
-
     return () => ++count;
 }
+
+Func<int> counter = CreateCounter();
+
+Console.WriteLine(counter()); // 1
+Console.WriteLine(counter()); // 2
+Console.WriteLine(counter()); // 3
 ```
 
-실행 과정:
+`CreateCounter()`가 종료된 뒤에도 `count`가 살아 있다.
 
 ```text
-CreateCounter()
-    ↓
-count = 0 생성
-    ↓
-람다식이 count를 참조
-    ↓
-CreateCounter() 종료
-    ↓
-count가 계속 유지됨
-    ↓
-counter() 호출
-    ↓
-count 증가
+count 생성 → 람다식이 count 캡처 → 메서드 종료 → count 유지 → counter() 호출마다 증가
 ```
-
-즉, `count`는 `CreateCounter()`가 종료되었다고 해서 바로 사라지지 않는다.
-
-람다식에서 계속 사용하고 있기 때문이다.
 
 ---
 
-## 3. 외부 지역 변수 참조
+## 2. 값이 아니라 변수를 캡처한다
 
-클로저는 람다식에서 외부 지역 변수를 사용할 때 쉽게 확인할 수 있다.
-
-```csharp
-int number = 10;
-
-Func<int, int> multiply = x => x * number;
-
-Console.WriteLine(multiply(5));
-```
-
-```text
-출력:
-50
-```
-
-람다식 내부의 `number`는 람다식의 매개변수가 아니다.
-
-```text
-number
-  ↑
-외부 지역 변수
-
-x => x * number
-     ↑
-람다식에서 외부 변수 사용
-```
-
-이처럼 람다식이 외부 변수를 참조하면 클로저가 형성될 수 있다.
-
----
-
-## 4. 변수의 값이 복사되는 것이 아니다
-
-클로저에서 중요한 특징은 **외부 변수의 값을 단순히 복사해서 사용하는 것이 아니라는 점**이다.
+클로저는 값을 복사하지 않고 **변수 자체를 참조**한다. 캡처 이후의 변경도 반영되고, 클로저 안에서 바꾼 값은 바깥에도 반영된다.
 
 ```csharp
 int number = 10;
-
 Func<int> func = () => number;
 
 number = 20;
-
-Console.WriteLine(func());
+Console.WriteLine(func()); // 20 (생성 시점의 10이 아님)
 ```
-
-```text
-출력:
-20
-```
-
-람다식을 만들었을 때 `number`가 `10`이었지만, 이후 `number`를 `20`으로 변경했기 때문에 `func()`는 `20`을 반환한다.
-
-즉, 클로저는 외부 변수의 **현재 상태를 참조**한다.
-
----
-
-## 5. 변수 변경
-
-클로저 내부에서도 외부 변수를 변경할 수 있다.
 
 ```csharp
 int count = 0;
-
-Action increase = () =>
-{
-    count++;
-};
+Action increase = () => count++;
 
 increase();
 increase();
-increase();
-
-Console.WriteLine(count);
+Console.WriteLine(count); // 2 (클로저 안의 변경이 바깥에도 반영)
 ```
-
-```text
-출력:
-3
-```
-
-람다식에서 `count`를 변경했기 때문에 바깥쪽의 `count`도 변경된다.
 
 ---
 
-## 6. 여러 클로저의 상태 유지
+## 3. 클로저마다 상태가 독립적이다
 
-클로저를 여러 번 생성하면 **각각의 외부 변수를 독립적으로 유지**한다.
-
-```csharp
-Func<int> CreateCounter()
-{
-    int count = 0;
-
-    return () => ++count;
-}
-
-Func<int> counter1 = CreateCounter();
-Func<int> counter2 = CreateCounter();
-
-Console.WriteLine(counter1());
-Console.WriteLine(counter1());
-
-Console.WriteLine(counter2());
-Console.WriteLine(counter2());
-```
-
-```text
-출력:
-1
-2
-1
-2
-```
-
-`counter1`과 `counter2`는 서로 다른 `count`를 가지고 있다.
-
-```text
-counter1
- └─ count = 2
-
-counter2
- └─ count = 2
-```
-
-각각 `CreateCounter()`가 호출될 때 새로운 `count`가 생성되기 때문에 서로 영향을 주지 않는다.
-
----
-
-## 7. 반복문에서 주의할 점
-
-클로저는 반복문에서 사용할 때 주의해야 한다.
+`CreateCounter()`를 호출할 때마다 새로운 `count`가 만들어진다.
 
 ```csharp
-var actions = new List<Action>();
-
-for (int i = 0; i < 3; i++)
-{
-    actions.Add(() => Console.WriteLine(i));
-}
-
-foreach (var action in actions)
-{
-    action();
-}
-```
-
-반복 변수의 캡처 방식 때문에 여러 람다식이 같은 변수를 참조할 수 있다.
-
-각 반복의 값을 별도 지역 변수에 저장하면 이를 명확하게 분리할 수 있다.
-
-```csharp
-var actions = new List<Action>();
-
-for (int i = 0; i < 3; i++)
-{
-    int index = i;
-
-    actions.Add(() => Console.WriteLine(index));
-}
-```
-
-각 람다식이 별도의 `index`를 캡처하게 된다.
-
----
-
-## 8. 클로저와 람다식의 관계
-
-클로저와 람다식은 같은 개념이 아니다.
-
-### 람다식
-
-```csharp
-x => x * 2
-```
-
-단순히 함수를 표현하는 문법이다.
-
-### 외부 변수를 사용하는 람다식
-
-```csharp
-int number = 10;
-
-x => x * number
-```
-
-이처럼 람다식이 **자신의 외부에 있는 변수를 참조하고 해당 변수가 람다식의 수명 동안 유지되어야 하는 경우** 클로저가 만들어진다.
-
-```text
-람다식
-  │
-  ├─ 외부 변수 사용 X
-  │    → 일반적인 람다식
-  │
-  └─ 외부 변수 사용 O
-       → 클로저가 형성될 수 있음
-```
-
-따라서
-
-> **모든 람다식이 클로저인 것은 아니다.**
-
----
-
-## 9. 익명 메서드에서도 사용 가능
-
-클로저는 람다식뿐만 아니라 익명 메서드에서도 사용할 수 있다.
-
-```csharp
-int number = 10;
-
-Func<int> func = delegate
-{
-    return number;
-};
-
-number = 20;
-
-Console.WriteLine(func());
-```
-
-```text
-출력:
-20
-```
-
-익명 메서드 역시 외부 변수를 캡처할 수 있다.
-
----
-
-## 10. 클로저의 장점
-
-| 장점     | 설명                                    |
-| ------ | ------------------------------------- |
-| 상태 유지  | 메서드가 종료되어도 필요한 지역 변수를 유지할 수 있음        |
-| 간결한 코드 | 별도의 클래스를 만들지 않고 상태를 가진 함수를 만들 수 있음    |
-| 데이터 은닉 | 특정 함수에서만 사용하는 상태를 외부에 직접 노출하지 않을 수 있음 |
-| 활용성    | 콜백, 이벤트, LINQ 등에서 유용하게 사용 가능          |
-
----
-
-## 11. 클로저의 주의점
-
-### ① 변수의 수명이 길어질 수 있음
-
-클로저가 외부 변수를 계속 참조하고 있다면 해당 변수도 클로저가 유지되는 동안 함께 유지될 수 있다.
-
-필요 이상으로 큰 객체나 많은 데이터를 캡처하면 메모리 사용에 영향을 줄 수 있다.
-
----
-
-### ② 외부 변수의 변경에 주의
-
-```csharp
-int value = 10;
-
-Func<int> func = () => value;
-
-value = 100;
-
-Console.WriteLine(func());
-```
-
-```text
-출력:
-100
-```
-
-람다식이 생성될 당시의 `10`이 아니라 현재의 `100`을 사용한다.
-
----
-
-### ③ 반복문에서 주의
-
-```csharp
-for (...)
-{
-    actions.Add(() => ...);
-}
-```
-
-반복 변수나 외부 변수를 캡처할 경우 여러 람다식이 같은 변수를 참조할 수 있다.
-
-반복문에서 람다식을 사용할 때는 **캡처되는 변수의 범위와 수명**을 확인하는 것이 중요하다.
-
----
-
-## 12. 핵심 개념 정리
-
-```text
-외부 변수
-   ↓
-람다식 / 익명 메서드가 변수 참조
-   ↓
-변수 캡처
-   ↓
-클로저 형성
-   ↓
-함수와 외부 변수의 상태 유지
-```
-
-### 대표적인 예제
-
-```csharp
-Func<int> CreateCounter()
-{
-    int count = 0;
-
-    return () => ++count;
-}
-
 Func<int> counter1 = CreateCounter();
 Func<int> counter2 = CreateCounter();
 
 Console.WriteLine(counter1()); // 1
 Console.WriteLine(counter1()); // 2
-
-Console.WriteLine(counter2()); // 1
+Console.WriteLine(counter2()); // 1  ← counter1과 무관
 Console.WriteLine(counter2()); // 2
-```
-
-각 클로저는 자신만의 `count`를 유지한다.
-
-```text
-counter1 → count = 2
-counter2 → count = 2
 ```
 
 ---
 
-## 13. 핵심 요약
+## 4. 반복문에서 주의할 점
 
-> **클로저는 함수가 자신이 선언된 외부의 변수를 캡처하여, 함수가 실행되는 동안 해당 변수를 계속 사용할 수 있도록 하는 기능이다.**
+`for`의 반복 변수 `i`는 **반복 전체에서 하나**다. 모든 람다식이 같은 `i`를 캡처하므로, 실행 시점에는 루프가 끝난 뒤의 값을 읽는다.
 
 ```csharp
-Func<int> CreateCounter()
-{
-    int count = 0;
+var actions = new List<Action>();
 
-    return () => ++count;
-}
+for (int i = 0; i < 3; i++)
+    actions.Add(() => Console.WriteLine(i));
+
+foreach (var action in actions)
+    action(); // 3, 3, 3
 ```
+
+반복마다 지역 변수에 복사해서 캡처하면 해결된다.
+
+```csharp
+for (int i = 0; i < 3; i++)
+{
+    int index = i; // 반복마다 새로 생성
+    actions.Add(() => Console.WriteLine(index));
+}
+// 0, 1, 2
+```
+
+> `foreach`의 반복 변수는 C# 5부터 **반복마다 새로 만들어지므로** 이 문제가 생기지 않는다.
+
+---
+
+## 5. 람다식·익명 메서드와의 관계
+
+클로저와 람다식은 같은 개념이 아니다. 람다식이 **외부 변수를 캡처할 때** 클로저가 만들어진다.
+
+| 코드 | 외부 변수 | 클로저 |
+|---|---|---|
+| `x => x * 2` | 사용 안 함 | 아님 |
+| `x => x * number` | `number` 캡처 | 형성됨 |
+
+> 모든 람다식이 클로저인 것은 아니다.
+
+익명 메서드도 같은 방식으로 외부 변수를 캡처한다.
+
+```csharp
+int number = 10;
+Func<int> func = delegate { return number; };
+
+number = 20;
+Console.WriteLine(func()); // 20
+```
+
+---
+
+## 6. 장점과 주의점
+
+| 장점 | 주의점 |
+|---|---|
+| 메서드가 끝나도 상태 유지 | 캡처한 변수의 수명이 길어짐 (큰 객체는 메모리 부담) |
+| 별도 클래스 없이 상태를 가진 함수 작성 | 캡처 이후 변수가 바뀌면 결과도 바뀜 |
+| 상태를 외부에 노출하지 않음 (데이터 은닉) | 반복문에서 같은 변수를 공유할 수 있음 |
+| 콜백, 이벤트, LINQ에서 유용 | 이벤트에 등록하면 메모리 누수 가능 |
+
+---
+
+## 요약
+
+> **클로저는 함수가 외부 변수를 캡처해, 그 변수의 상태를 계속 사용할 수 있게 하는 기능이다.**
 
 ```text
-CreateCounter()
-      ↓
- count = 0
-      ↓
-람다식이 count 캡처
-      ↓
-메서드 종료
-      ↓
- count 유지
-      ↓
-counter() 호출
-      ↓
- count 증가
+클로저 = 함수 + 캡처된 외부 변수 (값이 아니라 변수 자체)
 ```
 
-**클로저 = 함수가 외부 변수를 캡처하여 그 변수의 상태를 계속 사용할 수 있게 하는 기능**
+## 관련 문서
+
+- [람다식](Lambda.md)
+- [익명 메서드](Anonymous.md)
+- [클로저 메모리 누수](Closure_leak.md)
