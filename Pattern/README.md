@@ -1,1 +1,4 @@
-- [옵저버 패턴](Observer.md)
+ - [옵저버 패턴](Observer.md)
+ - [이벤트버스](EventBus.md)
+ - [MVC 패턴](Mvc.md)
+ - [MVVM 패턴](Mvvm.md)
